@@ -8,7 +8,7 @@ Extract the entire ZIP. Open **gate-ch-study-desk/index.html** in a modern brows
 - **Full notes** follows the supplied GATE 2027 syllabus section order. Handwritten-style PDF notebooks are available for all seven subjects, with short revision PDFs for Process Calculations, Thermodynamics, Instrumentation and Process Control, and CRE. Both the tutor-ordered and the syllabus-ordered CRE notebooks remain available.
 - **Practice** has 65 official-key adaptations from the 2025 and 2026 master papers, including 27 added for the three new subjects. Each has a hint, worked solution and automatic grading. **Papers** orders the same questions by master question number and applies the official marking rules to recorded attempts.
 - **Historical bank** indexes 1,497 entries from the supplied PDFs. Open the original question image, record an answer or skip, reveal the compilation answer, and mark your attempt. Older multi-part items may have written answers. Previous and Next follow the current filters across result pages.
-- **Review mistakes** collects incorrect and skipped attempts from both banks. **Coverage** shows assignments, available solutions and year-by-year totals. Use the historical bank’s **Worked solution** or **Solution pending** filter to find questions by solution status.
+- **Review mistakes** collects incorrect and skipped attempts from both banks. **Coverage** shows assignments, available solutions and year-by-year totals. Every indexed historical question has a hint and a worked explanation. Where the source is ambiguous, the explanation gives the supported calculation or the result under the stated assumptions.
 
 ## Historical coverage
 
@@ -19,12 +19,12 @@ Extract the entire ZIP. Open **gate-ch-study-desk/index.html** in a modern brows
 | Heat Transfer | 215 | 215 | 0 |
 | Fluid Mechanics | 182 | 182 | 0 |
 | Process Calculations | 104 | 104 | 0 |
-| Thermodynamics | 225 | 65 | 160 |
-| Instrumentation and Process Control | 224 | 42 | 182 |
+| Thermodynamics | 225 | 225 | 0 |
+| Instrumentation and Process Control | 224 | 224 | 0 |
 
 The PDF compilations are bundled for private use. Process Calculations and Thermodynamics include entries labelled 2026. Instrumentation and Process Control ends at 2024 in the supplied PDF. Its newer questions are in official-key practice. Some items are available through both views. The practice scores apply to the adapted subset. Historical keys, marks and full session coverage still need an official-paper audit.
 
-Process Calculations questions are cropped individually from the original PDF. Its printed numbering skips Q88, though an answer for Q88 appears in the key. Some historical question numbers repeat, and the archive keeps the source-page IDs separate. Worked solutions flag visible discrepancies between a question, its figure and its key.
+Process Calculations questions are cropped individually from the original PDF. Its printed numbering skips Q88, though an answer for Q88 appears in the key. Some historical question numbers repeat, and the archive keeps the source-page IDs separate. Worked solutions flag discrepancies between questions, figures and compilation keys. Selected questions with missing or altered equations show the recovered data and a link to the relevant paper. The original PDFs are preserved.
 
 ## Official papers
 

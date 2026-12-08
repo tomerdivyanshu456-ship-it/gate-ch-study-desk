@@ -86,6 +86,7 @@ function archived(q, filters = new URLSearchParams({subject:q.subject})) {
     ${q.preview
       ? `<a href="${pdf}#page=${q.page}" target="_blank" rel="noopener"><img class="archive-page" src="${escaped(q.preview)}" alt="Original question ${q.num}, cropped from PDF page ${q.page}."></a>`
       : Array.from({length:Math.min(q.end,declared.keyStart-1)-q.page+1},(_,offset)=>`<a href="${pdf}#page=${q.page+offset}" target="_blank" rel="noopener"><img class="archive-page" src="pages/${q.subject}/${q.page+offset}.jpg" alt="Original PDF page ${q.page+offset}. Open the source for selectable text."></a>`).join('')}
+    ${q.sourceDetail ? `<p class="notice">${escaped(q.sourceDetail)} ${link(q.paperUrl,'Question paper reference')}</p>` : ''}
     <form id="historical-answer" class="card">
       <label>Your answer<textarea name="draft" rows="3" placeholder="Enter an option, number or written answer"></textarea></label>
       <div class="actions"><button>Record attempt</button><button class="secondary" type="button" data-record="Skipped">Skip</button>
@@ -106,7 +107,7 @@ function archived(q, filters = new URLSearchParams({subject:q.subject})) {
     const panel=form.querySelector('[data-key]');
     if (!state.attempts[id]) return;
     panel.innerHTML=`${solution ? `<details><summary>Worked solution</summary><ol>${solution[1].map(step=>`<li>${escaped(step)}</li>`).join('')}</ol></details>` : '<p class="muted">Worked solution pending. The supplied key is available below.</p>'}
-      <details><summary>Check the compilation answer</summary><p>${q.keyNote ? escaped(q.key + ' · ' + q.keyNote) : ambiguous ? 'The compilation repeats this question number. Match the source page to the key manually.' : q.key ? escaped(q.key) : 'A readable key entry was not extracted.'}</p>
+      <details><summary>Check the compilation answer</summary><p>${q.keyNote ? escaped([q.key,q.keyNote].filter(Boolean).join(' · ')) : ambiguous ? 'The compilation repeats this question number. Match the source page to the key manually.' : q.key ? escaped(q.key) : 'A readable key entry was not extracted.'}</p>
       <p>${keyLabel}${q.keyPage!==declared.keyStart ? ' · '+link(pdf+'#page='+declared.keyStart,'First answer-key page') : ''}</p>
       <p>The compilation key awaits verification against the official paper.</p></details>
       <div class="actions"><button type="button" data-self="Correct" class="secondary">Mark correct</button><button type="button" data-self="Incorrect" class="secondary">Mark incorrect</button></div>`;
