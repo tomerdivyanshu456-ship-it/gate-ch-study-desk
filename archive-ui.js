@@ -1,11 +1,15 @@
-const archiveFile = item => 'sources/'+encodeURIComponent(archiveSources.find(s=>s.id===item.subject).filename);
+const archiveSource = item => archiveSources.find(s=>s.id===(item.sourceId ?? item.subject));
+const archiveFile = item => 'sources/'+encodeURIComponent(archiveSource(item).filename);
+const isTopicwise = q => Boolean(q.sourcePage);
 const escaped = value => String(value).replace(/[&<>"']/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
 const archiveId = q => q.id+'-p'+q.page;
 const archiveStatus = q => state.attempts[archiveId(q)]?.status ?? 'Unattempted';
 const hasHistoricalSolution = q => Object.hasOwn(historicalSolutions,archiveId(q)) || Boolean(q.solutionPreviews?.length);
 
 function archiveResults(filters) {
+  const collection=filters.get('collection');
   return archive.filter(q =>
+    (!collection || isTopicwise(q)===(collection==='topicwise')) &&
     (!filters.get('subject') || q.subject === filters.get('subject')) &&
     (!filters.get('topic') || q.topic === filters.get('topic') || q.tags?.includes(filters.get('topic'))) &&
     (!filters.get('year') || (q.year ? String(q.year) : 'undated') === filters.get('year')) &&
@@ -28,9 +32,10 @@ function archiveView(filters) {
   };
   const years = [...new Set(archive.map(q=>q.year).filter(Boolean))].sort((a,b)=>b-a);
   app.insertAdjacentHTML('beforeend', `<h1>Historical practice</h1>
-    <p class="notice">Question pages come from the supplied PDFs. Entries can be filtered by study topic. Historical answer formats are provisional.</p>
+    <p class="notice">Use the collection filter to browse the topicwise scan or the separate subject PDFs. A question can appear in both collections. Historical answer formats are provisional.</p>
     <form class="filters">
     ${select('subject','Subject',Object.entries(subjects).map(([id,[name]])=>[id,name]),filters)}
+    ${select('collection','Collection',[['topicwise','GATE Academy topicwise PDF'],['individual','Separate subject PDFs']],filters)}
     ${select('topic','Topic',Object.entries(topics).map(([id,t])=>[id,t.name]),filters)}
     ${select('year','Year',[...years.map(y=>[y,y]),['undated','Undated']],filters)}
     ${select('type','Format',['MCQ','MSQ','Numeric','Options','Open'].map(t=>[t,t]),filters)}
@@ -71,10 +76,13 @@ function archived(q, filters = new URLSearchParams({subject:q.subject})) {
   filters = new URLSearchParams(filters);
   filters.delete('retry');
   const solution = historicalSolutions[id];
-  const hint = solution?.[0] ?? q.hint;
+  const counterpartSolution = q.counterpart && historicalSolutions[q.counterpart];
+  const hint = solution?.[0] ?? q.hint ?? counterpartSolution?.[0] ?? (topics[q.topic] ? 'Start with the governing relation from '+topics[q.topic].name+'. Identify what the question holds fixed and what it asks you to find.' : '');
   const pdf=archiveFile(q);
+  const questionSource=q.restoredQuestion ? archive.find(item=>archiveId(item)===q.counterpart) : q;
+  const questionLink=archiveFile(questionSource)+'#page='+questionSource.page;
   const keyLabel=q.keyPage?link(pdf+'#page='+q.keyPage,'Compilation key page'): 'Compilation key pages';
-  const declared = archiveSources.find(s=>s.id===q.subject);
+  const declared = archiveSource(q);
   const ambiguous = archive.filter(item=>item.id===q.id).length>1;
   app.insertAdjacentHTML('beforeend',`
     <div data-historical-nav>${archiveQuestionNavigation(q,filters)}</div>
@@ -82,10 +90,11 @@ function archived(q, filters = new URLSearchParams({subject:q.subject})) {
     <div class="eyebrow">${subjects[q.subject][0]} · ${q.year??'Undated bank'} · ${q.kind}${q.marks ? ' · '+q.marks+(q.marks===1?' mark':' marks') : ''}</div>
     <h1>Compilation question ${q.num}</h1>
     <p>${q.sourcePage ? 'Supplied scan page '+q.sourcePage : 'PDF page '+q.page}${q.page===q.end?'':' onward'} · ${topics[q.topic]?`<a href="#lesson/${q.topic}">${topics[q.topic].name}</a>`:'Topic pending'}</p>
-    <div class="actions">${link(pdf+'#page='+q.page,'Open original question page')}</div>
+    <div class="actions">${link(questionLink,'Open original question page')}${q.page!==q.end && !q.restoredQuestion ? ' '+link(archiveFile(q)+'#page='+q.end,'Open continuation page') : ''}</div>
+    ${q.counterpart ? `<p class="muted">Related question in a separate compilation. ${button('archived/'+q.counterpart+'?collection=individual&subject='+q.subject,'Open related entry',true)}</p>` : ''}
     ${q.subject === 'mass' && (q.page === 134 || q.page === 135) ? `<details><summary>Shared distillation diagram</summary><a href="${pdf}#page=133" target="_blank" rel="noopener"><img class="archive-page" src="pages/mass/133.jpg" alt="McCabe–Thiele diagram for questions 131–133."></a></details>` : ''}
     ${q.preview || q.previews
-      ? (q.previews ?? [q.preview]).map((preview,index) => `<a href="${pdf}#page=${q.page}" target="_blank" rel="noopener"><img class="archive-page" src="${escaped(preview)}" alt="Original question ${q.num}, part ${index+1}."></a>`).join('')
+      ? (q.previews ?? [q.preview]).map((preview,index) => `<a href="${questionLink}" target="_blank" rel="noopener"><img class="archive-page" src="${escaped(preview)}" alt="Original question ${q.num}, part ${index+1}."></a>`).join('')
       : Array.from({length:Math.min(q.end,declared.keyStart-1)-q.page+1},(_,offset)=>`<a href="${pdf}#page=${q.page+offset}" target="_blank" rel="noopener"><img class="archive-page" src="pages/${q.subject}/${q.page+offset}.jpg" alt="Original PDF page ${q.page+offset}. Open the source for selectable text."></a>`).join('')}
     ${q.sourceDetail ? `<p class="notice">${escaped(q.sourceDetail)} ${link(q.paperUrl,'Question paper reference')}</p>` : ''}
     ${q.scopeNote ? `<p class="notice">${escaped(q.scopeNote)}</p>` : ''}
@@ -111,7 +120,8 @@ function archived(q, filters = new URLSearchParams({subject:q.subject})) {
     const walkthrough = solution
       ? `<ol>${solution[1].map(step=>`<li>${escaped(step)}</li>`).join('')}</ol>`
       : q.solutionPreviews?.length
-        ? `<p class="muted">Worked explanation from the supplied GATE Academy scan. ${link(pdf+'#page='+q.keyPage,'Open the original solution page')}</p>${q.solutionPreviews.map((preview,index)=>`<img class="archive-page" src="${escaped(preview)}" alt="Worked explanation for question ${q.num}, part ${index+1}." loading="lazy">`).join('')}`
+        ? `${q.writtenExplanation ? '<p>'+escaped(q.writtenExplanation)+'</p>' : ''}
+          <p class="muted">Answer and explanation as printed in the supplied GATE Academy scan. ${link(pdf+'#page='+q.keyPage,'Open the original solution page')}</p>${q.solutionPreviews.map((preview,index)=>`<img class="archive-page" src="${escaped(preview)}" alt="Answer or explanation for question ${q.num}, part ${index+1}." loading="lazy">`).join('')}`
         : '';
     const key = q.keyNote ? [q.key,q.keyNote].filter(Boolean).join(' · ')
       : q.solutionPreviews ? q.key ? 'Extracted answer label: '+q.key+'. Check the worked scan for exact notation.' : 'See the answer in the worked scan or its compilation answer table.'
@@ -154,20 +164,20 @@ function fullCoverage() {
   const ids = [...new Set(archive.map(q=>q.year).filter(Boolean))].sort((a,b)=>b-a);
   const countFor = (id,year) => archive.filter(q=>q.subject===id && q.year===year).length;
   const summary = Object.entries(subjects).map(([id,[name]])=>{
-    const s = archiveSources.find(r=>r.id===id);
+    const sources = archiveSources.filter(r=>(r.subject ?? r.id)===id);
     const subset=archive.filter(q=>q.subject===id);
     return `<article><h2>${name}</h2>
       <p>${subset.length} archive entries · ${subset.filter(q=>q.topic).length} topic assignments</p>
       <p>${subset.filter(hasHistoricalSolution).length} / ${subset.length} with worked solutions</p>
-      <p>${link('sources/'+encodeURIComponent(s.filename),s.filename)} · ${s.pages} pages · ${s.author}${s.scanStart ? ' · Original scan pp. '+s.scanStart+'–'+(s.scanStart+s.pages-1) : ''}</p>
+      ${sources.map(s=>`<p>${link('sources/'+encodeURIComponent(s.filename),s.filename)} · ${s.pages} pages · ${s.author}${s.scanStart ? ' · Original scan pp. '+s.scanStart+'–'+(s.scanStart+s.pages-1) : ''}</p>`).join('')}
       <p>2026 Session 2: ${checked.filter(q=>(topics[q.topic].subject===id || q.tags.some(tag=>topics[tag].subject===id))).map(q=>'Q'+q.no).join(', ')}</p></article>`;
   }).join('');
   return `<h1>Source coverage</h1>
-  <p class="notice">Historical entries use compilation labels. Official numbers, keys, marks and full session coverage are unverified for those entries. The five GATE Academy excerpts cover printed items from 2000–2025, with General Aptitude from 2010–2025.</p>
+  <p class="notice">The GATE Academy collection indexes ${archive.filter(isTopicwise).length} questions from all 12 chapters. Some questions also appear in the separate subject compilations and counts are by source entry. The two-mark Mass Transfer item 6.20 and Process Control items 8.17–8.20 use matching question text from the separate supplied compilations where the topicwise scan is missing or incomplete.</p>
   <p>Recent practice covers ${questions.filter(q=>q.year===2025).length} of 65 questions from 2025 Session 7 and ${checked.length} of 65 from 2026 Session 2. Six 2026 fluid-mechanics entries in the supplied PDF are represented by their official question IDs in practice.</p>
   <p>${link(source(2025).paper,'2025 official paper')} · ${link(source(2025).key,'2025 final key')} · ${link(source(2026).paper,'2026 official paper')} · ${link(source(2026).key,'2026 final key')} · ${link(syllabus,'Syllabus')}</p>
   <div class="grid">${summary}</div>
-  <h2>Year-by-year index</h2><p>The Heat Transfer compilation covers 1990–2025. Its Q27 has no printed year. A zero indicates no indexed entries for that subject and year. Historical coverage still needs checking against the full original papers.</p>
+  <h2>Year-by-year index</h2><p>The separate Heat Transfer compilation covers 1990–2025. Its Q27 has no printed year. A zero indicates no indexed entries for that subject and year. Historical coverage still needs checking against the full original papers.</p>
   <div class="table-wrap"><table><thead><tr><th>Year</th>${Object.values(subjects).map(([name])=>`<th>${name}</th>`).join('')}<th>Official-key practice</th></tr></thead><tbody>
   ${[...ids,null].map(year=>`<tr><th scope="row">${year??'Undated'}</th>${Object.keys(subjects).map(id=>`<td>${countFor(id,year)}</td>`).join('')}
   <td>${questions.filter(q=>q.year===year).length}</td></tr>`).join('')}</tbody></table></div>

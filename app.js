@@ -80,7 +80,7 @@ function home() {
 }
 
 function subject(id) {
-  return `<h1>${subjects[id][0]}</h1><p class="notice">Historical counts use each question’s primary topic. Related questions can also appear in topic practice.</p>
+  return `<h1>${subjects[id][0]}</h1><p class="notice">Historical counts use the primary topic for each source entry. Some questions appear in both collections. Related questions can also appear in topic practice.</p>
     <div class="actions">${button('full/'+id,'Full subject notes',true)}${button('short/'+id,'Short subject notes',true)}${button('practice?subject='+id,'Official-key practice',true)}${button('archive?subject='+id,'Historical practice',true)}</div>
     <div class="grid">${subjectTopics(id).map(([key,t]) => `<article><h2>${t.name}</h2><p>${topicQuestions(key).length} official-key · ${archive.filter(q=>q.topic===key).length} primary historical</p>
     <div class="actions">${button('lesson/'+key,'Lesson')}${button('topic/'+key,'Topic notes',true)}</div></article>`).join('') || '<p>Lessons pending.</p>'}</div>`;
