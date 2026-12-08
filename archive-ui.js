@@ -28,7 +28,7 @@ function archiveView(filters) {
   };
   const years = [...new Set(archive.map(q=>q.year).filter(Boolean))].sort((a,b)=>b-a);
   app.insertAdjacentHTML('beforeend', `<h1>Historical practice</h1>
-    <p class="notice">Question pages come from the supplied PDFs. Each entry has a primary study topic. Historical answer formats are provisional.</p>
+    <p class="notice">Question pages come from the supplied PDFs. Entries can be filtered by study topic. Historical answer formats are provisional.</p>
     <form class="filters">
     ${select('subject','Subject',Object.entries(subjects).map(([id,[name]])=>[id,name]),filters)}
     ${select('topic','Topic',Object.entries(topics).map(([id,t])=>[id,t.name]),filters)}
@@ -83,7 +83,9 @@ function archived(q, filters = new URLSearchParams({subject:q.subject})) {
     <p>PDF page ${q.page}${q.page===q.end?'':' onward'} · ${topics[q.topic]?`<a href="#lesson/${q.topic}">${topics[q.topic].name}</a>`:'Topic pending'}</p>
     <div class="actions">${link(pdf+'#page='+q.page,'Open original question page')}</div>
     ${q.subject === 'mass' && (q.page === 134 || q.page === 135) ? `<details><summary>Shared distillation diagram</summary><a href="${pdf}#page=133" target="_blank" rel="noopener"><img class="archive-page" src="pages/mass/133.jpg" alt="McCabe–Thiele diagram for questions 131–133."></a></details>` : ''}
-    ${Array.from({length:Math.min(q.end,declared.keyStart-1)-q.page+1},(_,offset)=>`<a href="${pdf}#page=${q.page+offset}" target="_blank" rel="noopener"><img class="archive-page" src="pages/${q.subject}/${q.page+offset}.jpg" alt="Original PDF page ${q.page+offset}. Open the source for selectable text."></a>`).join('')}
+    ${q.preview
+      ? `<a href="${pdf}#page=${q.page}" target="_blank" rel="noopener"><img class="archive-page" src="${escaped(q.preview)}" alt="Original question ${q.num}, cropped from PDF page ${q.page}."></a>`
+      : Array.from({length:Math.min(q.end,declared.keyStart-1)-q.page+1},(_,offset)=>`<a href="${pdf}#page=${q.page+offset}" target="_blank" rel="noopener"><img class="archive-page" src="pages/${q.subject}/${q.page+offset}.jpg" alt="Original PDF page ${q.page+offset}. Open the source for selectable text."></a>`).join('')}
     <form id="historical-answer" class="card">
       <label>Your answer<textarea name="draft" rows="3" placeholder="Enter an option, number or written answer"></textarea></label>
       <div class="actions"><button>Record attempt</button><button class="secondary" type="button" data-record="Skipped">Skip</button>
@@ -104,8 +106,8 @@ function archived(q, filters = new URLSearchParams({subject:q.subject})) {
     const panel=form.querySelector('[data-key]');
     if (!state.attempts[id]) return;
     panel.innerHTML=`${solution ? `<details><summary>Worked solution</summary><ol>${solution[1].map(step=>`<li>${escaped(step)}</li>`).join('')}</ol></details>` : '<p class="muted">Worked solution pending. The supplied key is available below.</p>'}
-      <details><summary>Check the compilation answer</summary><p>${ambiguous ? 'The compilation repeats this question number. Match the source page to the key manually.' : q.key ? escaped(q.key) : 'A readable key entry was not extracted.'}</p>
-      <p>${keyLabel} · ${link(pdf+'#page='+declared.keyStart,'First answer-key page')}</p>
+      <details><summary>Check the compilation answer</summary><p>${q.keyNote ? escaped(q.key + ' · ' + q.keyNote) : ambiguous ? 'The compilation repeats this question number. Match the source page to the key manually.' : q.key ? escaped(q.key) : 'A readable key entry was not extracted.'}</p>
+      <p>${keyLabel}${q.keyPage!==declared.keyStart ? ' · '+link(pdf+'#page='+declared.keyStart,'First answer-key page') : ''}</p>
       <p>The compilation key awaits verification against the official paper.</p></details>
       <div class="actions"><button type="button" data-self="Correct" class="secondary">Mark correct</button><button type="button" data-self="Incorrect" class="secondary">Mark incorrect</button></div>`;
     panel.querySelectorAll('[data-self]').forEach(btn=> btn.onclick=()=>record(btn.dataset.self,false));
@@ -143,18 +145,18 @@ function fullCoverage() {
     const s = archiveSources.find(r=>r.id===id);
     const subset=archive.filter(q=>q.subject===id);
     return `<article><h2>${name}</h2>
-      <p>${subset.length} archive entries · all assigned to a primary topic</p>
+      <p>${subset.length} archive entries · ${subset.filter(q=>q.topic).length} topic assignments</p>
       <p>${subset.filter(hasHistoricalSolution).length} / ${subset.length} with worked solutions</p>
       <p>${link('sources/'+encodeURIComponent(s.filename),s.filename)} · ${s.pages} pages · ${s.author}</p>
-      <p>2026 Session 2: ${checked.filter(q=>topics[q.topic].subject===id).map(q=>'Q'+q.no).join(', ')}</p></article>`;
+      <p>2026 Session 2: ${checked.filter(q=>(topics[q.topic].subject===id || q.tags.some(tag=>topics[tag].subject===id))).map(q=>'Q'+q.no).join(', ')}</p></article>`;
   }).join('');
   return `<h1>Source coverage</h1>
-  <p class="notice">Historical entries are indexed by compilation labels. Official question numbers, keys, marks and session coverage are unverified for those entries. The four supplied PDFs remain available in their original form.</p>
-  <p>2026 practice uses adaptations of Session 2 questions with official answers and worked solutions. Six 2026 fluid-mechanics entries in the supplied PDF are represented by their official question IDs in practice. ${link(source(2026).paper,'Official paper')} · ${link(source(2026).key,'Official key')} · ${link(syllabus,'Syllabus')}</p>
+  <p class="notice">Historical entries are indexed by compilation labels. Official question numbers, keys, marks and session coverage are unverified for those entries. The seven supplied PDFs remain available in their original form.</p>
+  <p>Recent practice includes 2025 Session 7 and 2026 Session 2 adaptations with official answers and worked solutions. Six 2026 fluid-mechanics entries in the supplied PDF are represented by their official question IDs in practice. ${link(source(2026).paper,'Official paper')} · ${link(source(2026).key,'Official key')} · ${link(syllabus,'Syllabus')}</p>
   <div class="grid">${summary}</div>
   <h2>Year-by-year index</h2><p>The Heat Transfer compilation covers 1990–2025. Its Q27 has no printed year. A zero indicates no indexed entries for that subject and year. Historical coverage still needs checking against the full original papers.</p>
-  <div class="table-wrap"><table><thead><tr><th>Year</th><th>CRE archive</th><th>Fluid archive</th><th>Heat archive</th><th>Mass archive</th><th>Official-key practice</th></tr></thead><tbody>
-  ${[2026,...ids,null].map(year=>`<tr><th scope="row">${year??'Undated'}</th>${Object.keys(subjects).map(id=>`<td>${countFor(id,year)}</td>`).join('')}
+  <div class="table-wrap"><table><thead><tr><th>Year</th>${Object.values(subjects).map(([name])=>`<th>${name}</th>`).join('')}<th>Official-key practice</th></tr></thead><tbody>
+  ${[...ids,null].map(year=>`<tr><th scope="row">${year??'Undated'}</th>${Object.keys(subjects).map(id=>`<td>${countFor(id,year)}</td>`).join('')}
   <td>${questions.filter(q=>q.year===year).length}</td></tr>`).join('')}</tbody></table></div>
-  <p>Some source question numbers repeat or are skipped. Missing or ambiguous keys stay flagged. Verbatim redistribution terms for the official papers were not verified. The four input compilations are bundled as a local copy for the person who supplied them.</p>`;
+  <p>Some source question numbers repeat or are skipped. Missing or ambiguous keys stay flagged. Verbatim redistribution terms for the official papers were not verified. The seven input compilations are bundled as a local copy for the person who supplied them.</p>`;
 }

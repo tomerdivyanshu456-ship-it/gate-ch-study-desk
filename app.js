@@ -26,7 +26,7 @@ function reviewPage() {
     const historical = official ? undefined : archive.find(q => archiveId(q) === id);
     const q = official ?? historical;
     if (!q) return [];
-    const title = `${q.year ?? 'Undated'} · Q${official ? q.no : q.num} · ${topics[q.topic].name}`;
+    const title = `${q.year ?? 'Undated'} · Q${official ? q.no : q.num} · ${(topics[q.topic]?.name ?? "Topic pending")}`;
     const route = official ? 'practice?retry='+id : 'archived/'+id+'?subject='+q.subject+'&retry=1';
     return [{title,route,reason,corrected:state.attempts[id]?.status === 'Correct'}];
   });
@@ -66,8 +66,8 @@ function home() {
   const attempted = Object.values(state.attempts).filter(a => ['Attempted','Correct','Incorrect'].includes(a.status)).length;
   const last = questions.find(q => q.id === state.last);
   const previous = archive.find(q => archiveId(q) === state.last);
-  return `<div class="hero"><div class="eyebrow">OFFLINE FOUR-SUBJECT EDITION</div><h1>GATE Chemical Engineering</h1>
-    <p>Study reaction engineering, mass transfer, heat transfer, and fluid mechanics. Read the supplied historical banks or practise the 2026 questions with official-key grading.</p>
+  return `<div class="hero"><div class="eyebrow">OFFLINE SEVEN-SUBJECT EDITION</div><h1>GATE Chemical Engineering</h1>
+    <p>Study seven core GATE CH subjects. Read the supplied historical banks or practise recent questions with official-key grading.</p>
     <div class="actions">${button('lesson/rtd','Study residence time distribution')}
       ${last ? button('practice?year='+last.year+'#q-'+last.id,'Resume practice') : previous ? button('archived/'+archiveId(previous),'Resume practice') : button('archive','Historical question bank')}</div></div>
     <div class="metrics"><div><strong>1990–2026</strong>Indexed exam years and supplements</div><div><strong>${archive.length}</strong>Supplied-source entries</div>
@@ -104,7 +104,7 @@ function notes(mode,id) {
   const titleByMode = {topic:'Topic notes',full:'Full subject notes',short:'Short subject notes'};
   return `<div class="reading"><div class="eyebrow">${titleByMode[mode]}</div><h1>${title}</h1>
     ${mode === 'short' && id === 'cre' ? `<div class="actions">${creNotebookLink('short','Open handwritten short notes')}</div>` :
-      single ? '' : '<p class="notice">These notes cover the available lessons. Subject coverage is incomplete.</p>'}
+      mode === 'short' && revisionPdfs[id] ? `<div class="actions">${revisionLink(id)}</div>` : ''}
     ${selected.map(([key,t]) => `<article><h2>${t.name}</h2>
       ${single ? `<p>${t.intro}</p>` : ''}
       <p class="formula">${t.formula}</p>
@@ -114,13 +114,16 @@ function notes(mode,id) {
     ${selected.length ? '' : '<p>Notes pending.</p>'}</div>`;
 }
 
-const notesSubjects = {fluids:'Fluid Mechanics and Mechanical Operations',heat:'Heat Transfer',mass:'Mass Transfer',cre:'Chemical Reaction Engineering'};
+const notesSubjects = {process:'Process Calculations',thermo:'Thermodynamics',fluids:'Fluid Mechanics and Mechanical Operations',heat:'Heat Transfer',mass:'Mass Transfer',cre:'Chemical Reaction Engineering',ipc:'Instrumentation and Process Control'};
 const syllabusPdf = 'sources/CH_GATE2027_Syllabus.pdf';
 const notesPdfs = {
   fluids:'notes/fluid-mechanics-and-mechanical-operations.pdf',
   heat:'notes/heat-transfer.pdf',
   mass:'notes/mass-transfer.pdf',
-  cre:'notes/chemical-reaction-engineering.pdf'
+  cre:'notes/chemical-reaction-engineering.pdf',
+  process:'notes/process-calculations.pdf',
+  thermo:'notes/thermodynamics.pdf',
+  ipc:'notes/instrumentation-and-process-control.pdf'
 };
 
 function notebookLink(id) {
@@ -136,7 +139,15 @@ function creNotebookLink(mode,label) {
   return `<a class="button" href="${creNotebooks[mode]}" target="_blank" rel="noopener">${label}</a>`;
 }
 
+const revisionPdfs = {
+  process:'notes/process-calculations-revision.pdf',
+  thermo:'notes/thermodynamics-revision.pdf',
+  ipc:'notes/instrumentation-and-process-control-revision.pdf'
+};
+const revisionLink = id => `<a class="button" href="${revisionPdfs[id]}" target="_blank" rel="noopener">Open handwritten short notes</a>`;
+
 function subjectNotebookLinks(id) {
+  if (revisionPdfs[id]) return notebookLink(id) + revisionLink(id);
   if (id !== 'cre') return notebookLink(id);
   return `${creNotebookLink('full','Open tutor-ordered full notes')}
     ${creNotebookLink('short','Open handwritten short notes')}
@@ -144,7 +155,7 @@ function subjectNotebookLinks(id) {
 }
 
 function notesIndex() {
-  return `<h1>Full subject notes</h1><p>Handwritten-style PDF notebooks for all four subjects. CRE also has a tutor-ordered edition. ${link(syllabusPdf,'Open the supplied syllabus')}</p>
+  return `<h1>Full subject notes</h1><p>Handwritten-style PDF notebooks for all seven subjects. CRE also has a tutor-ordered edition. ${link(syllabusPdf,'Open the supplied syllabus')}</p>
     <div class="grid">${Object.entries(notesSubjects).map(([id,name]) => `<article><h2>${name}</h2>
       <p>${id === 'cre' ? 'Tutor-ordered full notes and a revision PDF' : syllabusNotes[id].length + ' syllabus chapters'}</p><div class="actions">${subjectNotebookLinks(id)}${button('full/'+id,'Browse chapter links',true)}</div></article>`).join('')}</div>`;
 }
