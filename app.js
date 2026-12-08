@@ -66,8 +66,8 @@ function home() {
   const attempted = Object.values(state.attempts).filter(a => ['Attempted','Correct','Incorrect'].includes(a.status)).length;
   const last = questions.find(q => q.id === state.last);
   const previous = archive.find(q => archiveId(q) === state.last);
-  return `<div class="hero"><div class="eyebrow">OFFLINE SEVEN-SUBJECT EDITION</div><h1>GATE Chemical Engineering</h1>
-    <p>Study seven core GATE CH subjects. Read the supplied historical banks or practise recent questions with official-key grading.</p>
+  return `<div class="hero"><div class="eyebrow">OFFLINE STUDY DESK</div><h1>GATE Chemical Engineering</h1>
+    <p>Study the GATE CH syllabus, Engineering Mathematics, and General Aptitude. Read the supplied historical banks or practise recent questions with official-key grading.</p>
     <div class="actions">${button('lesson/rtd','Study residence time distribution')}
       ${last ? button('practice?year='+last.year+'#q-'+last.id,'Resume practice') : previous ? button('archived/'+archiveId(previous),'Resume practice') : button('archive','Historical question bank')}</div></div>
     <div class="metrics"><div><strong>1990–2026</strong>Indexed exam years and supplements</div><div><strong>${archive.length}</strong>Supplied-source entries</div>
@@ -110,11 +110,13 @@ function notes(mode,id) {
       <p class="formula">${t.formula}</p>
       ${mode === 'short' ? '' : `<p>${t.units}</p>`}
       <p><strong>Use for</strong> ${t.pattern}</p><p><strong>Watch for</strong> ${t.trap}</p>
-      <div class="actions">${button('lesson/'+key,'Lesson',true)}${button('practice?topic='+key,'Practice',true)}</div></article>`).join('')}
+      <div class="actions">${button('lesson/'+key,'Lesson',true)}${button('archive?topic='+key,'Historical practice',true)}${button('practice?topic='+key,'Official-key practice',true)}</div></article>`).join('')}
     ${selected.length ? '' : '<p>Notes pending.</p>'}</div>`;
 }
 
-const notesSubjects = {process:'Process Calculations',thermo:'Thermodynamics',fluids:'Fluid Mechanics and Mechanical Operations',heat:'Heat Transfer',mass:'Mass Transfer',cre:'Chemical Reaction Engineering',ipc:'Instrumentation and Process Control'};
+const notesSubjects = Object.fromEntries(
+  ['math','process','thermo','fluids','mo','heat','mass','cre','ipc','econ','ct','ga'].map(id=>[id,subjects[id][0]])
+);
 const syllabusPdf = 'sources/CH_GATE2027_Syllabus.pdf';
 const notesPdfs = {
   fluids:'notes/fluid-mechanics-and-mechanical-operations.pdf',
@@ -123,7 +125,12 @@ const notesPdfs = {
   cre:'notes/chemical-reaction-engineering.pdf',
   process:'notes/process-calculations.pdf',
   thermo:'notes/thermodynamics.pdf',
-  ipc:'notes/instrumentation-and-process-control.pdf'
+  ipc:'notes/instrumentation-and-process-control.pdf',
+  math:'notes/engineering-mathematics.pdf',
+  mo:'notes/mechanical-operations.pdf',
+  econ:'notes/plant-design-and-economics.pdf',
+  ct:'notes/chemical-technology.pdf',
+  ga:'notes/general-aptitude.pdf'
 };
 
 function notebookLink(id) {
@@ -142,7 +149,12 @@ function creNotebookLink(mode,label) {
 const revisionPdfs = {
   process:'notes/process-calculations-revision.pdf',
   thermo:'notes/thermodynamics-revision.pdf',
-  ipc:'notes/instrumentation-and-process-control-revision.pdf'
+  ipc:'notes/instrumentation-and-process-control-revision.pdf',
+  math:'notes/engineering-mathematics-revision.pdf',
+  mo:'notes/mechanical-operations-revision.pdf',
+  econ:'notes/plant-design-and-economics-revision.pdf',
+  ct:'notes/chemical-technology-revision.pdf',
+  ga:'notes/general-aptitude-revision.pdf'
 };
 const revisionLink = id => `<a class="button" href="${revisionPdfs[id]}" target="_blank" rel="noopener">Open handwritten short notes</a>`;
 
@@ -155,9 +167,9 @@ function subjectNotebookLinks(id) {
 }
 
 function notesIndex() {
-  return `<h1>Full subject notes</h1><p>Handwritten-style PDF notebooks for all seven subjects. CRE also has a tutor-ordered edition. ${link(syllabusPdf,'Open the supplied syllabus')}</p>
+  return `<h1>Full subject notes</h1><p>Handwritten-style PDF notebooks in GATE CH syllabus order, followed by General Aptitude. CRE also has a tutor-ordered edition. ${link(syllabusPdf,'Open the supplied syllabus')}</p>
     <div class="grid">${Object.entries(notesSubjects).map(([id,name]) => `<article><h2>${name}</h2>
-      <p>${id === 'cre' ? 'Tutor-ordered full notes and a revision PDF' : syllabusNotes[id].length + ' syllabus chapters'}</p><div class="actions">${subjectNotebookLinks(id)}${button('full/'+id,'Browse chapter links',true)}</div></article>`).join('')}</div>`;
+      <p>${id === 'cre' ? 'Tutor-ordered full notes and a revision PDF' : syllabusNotes[id].length + ' chapters'}</p><div class="actions">${subjectNotebookLinks(id)}${button('full/'+id,'Browse chapter links',true)}</div></article>`).join('')}</div>`;
 }
 
 function fullSubjectNotes(id) {
@@ -182,11 +194,12 @@ function fullSubjectNotes(id) {
 }
 
 function papers() {
-  return `<h1>Original paper order</h1><p class="notice">Partial sessions. Scores cover the available adapted questions only.</p>
+  return `<h1>Original paper order</h1><p class="notice">Attempt adaptations in the master-paper sequence, with scoring from the official key.</p>
     <div class="grid">${[2026,2025].map(year => {
       const s = source(year);
-      return `<article><h2>${year} · Session ${s.session}</h2><p>${questions.filter(q => q.year === year).length} of 65 questions adapted</p>
-        ${button('paper/'+year,'Open partial paper')}<p>${link(s.paper,'Original paper')} · ${link(s.key,'Official key')}</p></article>`;
+      const count = questions.filter(q => q.year === year).length;
+      return `<article><h2>${year} · Session ${s.session}</h2><p>${count} of 65 questions adapted</p>
+        ${button('paper/'+year,count===65?'Open complete paper':'Open partial paper')}<p>${link(s.paper,'Original paper')} · ${link(s.key,'Official key')}</p></article>`;
     }).join('')}</div>`;
 }
 
@@ -216,6 +229,7 @@ function questionCard(q,paper,retry = false) {
   entry.id = 'q-'+q.id;
   entry.innerHTML = `<div class="eyebrow">${q.year} · Session ${q.session} · Q${q.no} · ${q.type} · ${q.marks} mark${q.marks === 1 ? '' : 's'} · Adaptation</div>
     <h2>${topics[q.topic].name}</h2><p>${q.prompt}</p>
+    ${q.figure ? `<img class="practice-figure" src="${escaped(q.figure.src)}" alt="${escaped(q.figure.alt)}" loading="lazy">` : ''}
     <form><fieldset><legend>${q.type === 'MSQ' ? 'Select all applicable options' : 'Your answer'}</legend>
     ${q.type === 'NAT' ? '<input type="text" inputmode="decimal" name="answer" aria-label="Numerical answer" autocomplete="off">' :
       q.options.map((opt,i) => {
@@ -296,7 +310,7 @@ function practice(filters,paperYear) {
       (!status || (status === 'Bookmarked' ? state.bookmarks[q.id] : status === (state.attempts[q.id]?.status ?? 'Unattempted')));
   }).sort((a,b) => b.year-a.year || a.no-b.no);
   app.insertAdjacentHTML('beforeend',paper ?
-    `<h1>${paperYear} CH</h1><p class="notice">Partial paper in master question order. MCQ errors lose one-third of the item’s marks. MSQ and NAT errors score zero.</p><p id="paper-score" role="status"></p>` :
+    `<h1>${paperYear} CH</h1><p class="notice">${set.length} of 65 questions in master-paper order. MCQ errors lose one-third of the item’s marks. MSQ and NAT errors score zero.</p><p id="paper-score" role="status"></p>` :
     `<h1>Question practice</h1><p class="muted">Submit an answer or skip an item to unlock its hint and worked solution.</p>
     <form class="filters">
       ${select('subject','Subject',Object.entries(subjects).map(([id,[name]]) => [id,name]),filters)}
